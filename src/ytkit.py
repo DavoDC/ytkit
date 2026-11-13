@@ -386,7 +386,7 @@ def execute(config, args) -> int:
     path_file.unlink(missing_ok=True)
     cmd = build_command(config, args.url, mode=args.format, path_file=path_file,
                         start=args.start, end=args.end)
-    code = subprocess.run(cmd, creationflags=NO_WINDOW).returncode
+    code = subprocess.run(cmd).returncode
     lines = path_file.read_text(encoding="utf-8").splitlines() if path_file.exists() else []
     if code == 0:
         output = Path(lines[-1]) if lines else None
