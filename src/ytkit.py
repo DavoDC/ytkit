@@ -64,7 +64,7 @@ def build_command(config, url, mode="audio", out_dir=None, path_file=None, start
     ffmpeg_dir = config["ffmpeg_dir"]
 
     if mode == "info":
-        return [ytdlp, "--skip-download", "--dump-single-json", "--no-warnings", url]
+        return [ytdlp, "--skip-download", "--dump-single-json", "--no-warnings", "-i", url]
 
     # Final file path goes to path_file so progress still streams to the console.
     to_file = ["--print-to-file", "after_move:filepath", str(path_file)] if path_file else []
@@ -118,6 +118,15 @@ def build_command(config, url, mode="audio", out_dir=None, path_file=None, start
     ]
 
 
+def carousel_note(info: dict) -> str:
+    """Image-only carousels give yt-dlp a caption but no media (entries are all null)."""
+    entries = info.get("entries")
+    if entries and not any(entries):
+        return (f"note: image carousel ({len(entries)} slides, no video); yt-dlp cannot fetch the slides, "
+                "only the caption above. Ask David for screenshots if the slide text matters.")
+    return ""
+
+
 def format_info(info: dict) -> str:
     """Plain-text summary of yt-dlp metadata: who posted it, caption, stats, top comments."""
     def stat(key):
@@ -138,6 +147,9 @@ def format_info(info: dict) -> str:
     if comments:
         lines.append("top comments:")
         lines += [f"- {c.get('author')}: {c.get('text')}" for c in comments[:20]]
+    note = carousel_note(info)
+    if note:
+        lines.append(note)
     return "\n".join(lines)
 
 
@@ -146,10 +158,13 @@ def fetch_info(config, url, out_dir: Path):
     Returns the .txt path, or None on failure. Works for any site yt-dlp supports."""
     result = subprocess.run(build_command(config, url, mode="info"), capture_output=True, text=True,
                             encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
-    if result.returncode != 0:
+    try:
+        info = json.loads(result.stdout)
+    except ValueError:
+        info = None
+    if not isinstance(info, dict) or (result.returncode != 0 and not info.get("description")):
         print(result.stderr, file=sys.stderr)
         return None
-    info = json.loads(result.stdout)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = info.get("id") or "info"
@@ -386,7 +401,7 @@ def execute(config, args) -> int:
     path_file.unlink(missing_ok=True)
     cmd = build_command(config, args.url, mode=args.format, path_file=path_file,
                         start=args.start, end=args.end)
-    code = subprocess.run(cmd).returncode
+    code = subprocess.run(cmd).returncode  # window-ok: streams yt-dlp progress to the console
     lines = path_file.read_text(encoding="utf-8").splitlines() if path_file.exists() else []
     if code == 0:
         output = Path(lines[-1]) if lines else None

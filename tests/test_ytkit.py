@@ -244,6 +244,16 @@ class TestInfoMode(unittest.TestCase):
             self.assertTrue((Path(tmp) / f"{SYNTH_ID}.info.json").exists())
             self.assertIn("likes: 5993", txt.read_text(encoding="utf-8"))
 
+    def test_fetch_info_carousel_keeps_caption_despite_nonzero_exit(self):
+        carousel = {"id": "C1", "description": "10 repos", "entries": [None, None]}
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = MagicMock(returncode=1, stdout=json.dumps(carousel), stderr="No video formats")
+            with patch("ytkit.subprocess.run", return_value=fake):
+                txt = ytkit.fetch_info(SAMPLE_CONFIG, "https://x/", Path(tmp))
+            body = txt.read_text(encoding="utf-8")
+            self.assertIn("10 repos", body)
+            self.assertIn("image carousel (2 slides", body)
+
     def test_fetch_info_returns_none_on_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = MagicMock(returncode=1, stdout="", stderr="boom")

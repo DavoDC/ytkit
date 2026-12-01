@@ -59,6 +59,7 @@ All machine-specific paths live in `config/config.json` (gitignored). To set up:
 - Public reels download with the bundled yt-dlp, no login or cookies: `yt-dlp.exe --ffmpeg-location <ffmpeg_dir> -o "%(id)s.%(ext)s" https://www.instagram.com/reel/<ID>/` (strip the query string). Without `--ffmpeg-location` the video and audio streams are not merged.
 - `--format transcript` does not work on reels: Instagram has no subtitle tracks. A transcript needs a local whisper pass over the audio: `python scripts/transcribe_whisper.py <video> <out.txt>` (needs `pip install faster-whisper "av==16.1.0"`; av 19 breaks it with a `metadata_errors` TypeError; the script runs on CPU with int8 and the small.en model). Download the video first with `--format video`.
 - The title field is useless ("Video by <handle>"); the post caption is in `description`. Use `--format info` for it instead of calling yt-dlp directly (below). Duration prints NA, use ffprobe.
+- `/p/` image carousels have no video: `--format info` keeps the caption and notes that the slides are not fetchable (yt-dlp returns null entries, exit 1 is tolerated); video and frames fail for them.
 - `ytkit.py --url <reel URL>` accepts Instagram reels for `--format video`, `info` and `frames`.
 
 ## Info and frames modes (any site yt-dlp supports)
